@@ -1,5 +1,29 @@
 # Stinger profile notes
 
+## Crouched profile
+
+The crouched profile uses a third 1920×1080, 60 FPS practice-range recording.
+The player reported crouching throughout. Eight Stinger sprays, with the target
+cleared between them, were sampled at approximately 0.1-second intervals.
+Their starts were approximately 15.12, 21.48, 27.23, 33.13, 38.67, 43.82,
+49.53 and 56.18 seconds into the recording. As with the standing profile,
+the board was aligned between frames and newly visible yellow impact pixels
+were grouped and averaged; obvious outliers and overlapping marks limit
+the precision of the result.
+
+At 0.6 seconds the sampled mean was about 7 pixels right and 27 pixels above
+the crosshair; at 0.7 seconds it was 5 pixels right and 47 pixels above.
+Later samples varied around 43–50 pixels above. The smoothed guide stays at
+the crosshair vertically for the first 0.4 seconds, then follows these
+approximate positions. This avoids showing the brief downward displacement in
+some early samples and matches the standing guide's presentation.
+
+The crouch key tracks keyboard input, not the character's actual stance.
+Toggle mode can get out of sync with the game; disabling and re-enabling the
+guide resets it to standing.
+
+## Standing profile
+
 The built-in profile is a rough guide to unscoped Stinger fire, based on the
 two 1920×1080, 60 FPS practice-range recordings supplied for this change. The
 player reported keeping the mouse still in the first recording. The second was

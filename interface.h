@@ -3,11 +3,11 @@ static HBRUSH surface;
 static COLORREF paper,ink;
 
 static void layout(void){
-    const int ids[]={103,104,105,107,108,109,110,111,112,114,137,210,211,212,213,214,215,216,218};
+    const int ids[]={103,104,105,107,108,109,110,111,112,114,137,138,139,146,147,210,211,212,213,214,215,216,218,221,222,223,224,225};
     for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);i++)
         ShowWindow(GetDlgItem(panel,ids[i]),advanced?SW_SHOW:SW_HIDE);
     SetDlgItemTextW(panel,134,advanced?L"Less options":L"Advanced...");
-    RECT units={0,0,320,advanced?383:265},outer,client;
+    RECT units={0,0,320,advanced?460:265},outer,client;
     MapDialogRect(panel,&units);GetWindowRect(panel,&outer);GetClientRect(panel,&client);
     SetWindowPos(panel,NULL,0,0,outer.right-outer.left,
         units.bottom+outer.bottom-outer.top-client.bottom,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
