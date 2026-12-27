@@ -59,8 +59,14 @@ int main(void){
     assert(recoil.pressed && markerShown && IsWindowVisible(marker));
     recoil_tick(&recoil,.6);guideDraw();RECT before,after;
     assert(GetWindowRect(marker,&before));
-    mouse.usButtonFlags=0;mouse.lLastY=40;guideInput(&mouse);guideDraw();
-    assert(GetWindowRect(marker,&after) && after.top>before.top);
+    mouse.usButtonFlags=0;mouse.lLastX=30000;mouse.lLastY=30000;guideInput(&mouse);guideDraw();
+    assert(GetWindowRect(marker,&after) && after.left==before.left && after.top==before.top);
+    mouse.lLastX=-30000;mouse.lLastY=-30000;guideInput(&mouse);guideDraw();
+    assert(GetWindowRect(marker,&after) && after.left==before.left && after.top==before.top);
+    recoil_tick(&recoil,.1);guideDraw();
+    assert(GetWindowRect(marker,&after) && after.top<before.top);
+    before=after;recoil_tick(&recoil,.1);guideDraw();
+    assert(GetWindowRect(marker,&after) && after.left<before.left);
     mouse.usButtonFlags=RI_MOUSE_LEFT_BUTTON_UP;mouse.lLastY=0;guideInput(&mouse);
     assert(!recoil.pressed && !markerShown && !IsWindowVisible(marker));
     assert(recoil.age>0);

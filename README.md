@@ -49,16 +49,17 @@ To share your own design, select **Export crosshair** and send the copied code t
 | Center it on another monitor | Under **Advanced**, choose a display and set both offsets to `0`. |
 | Change the shortcut | Click **Advanced → Toggle key** and press your preferred key combination. |
 | Use the Stinger guide | Turn on **Stinger guide**, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>. Hold the left mouse button to show the moving marker. |
-| Adjust the Stinger guide | Under **Advanced**, change **Guide key** or **Mouse scale (%)**. The guide starts off each time you open Kausshair. |
+| Change the guide shortcut | Under **Advanced**, change **Guide key**. The guide starts off each time you open Kausshair. |
 | Change the settings window theme | Choose **System**, **Light**, or **Dark**. |
 
 The Stinger guide responds to mouse input anywhere on your desktop while it is
 enabled. Its marker hides when you release the button, and its estimate settles
-gradually between quick bursts. It rises above the crosshair as recoil builds;
-pulling down moves it back toward the crosshair. Switch it off when using another weapon. The
-guide uses an approximate profile and does not read the game or move the mouse;
-see [the profile notes](docs/stinger-profile.md) for its limitations. Its
-behavior with individual games and anti-cheat systems has not been verified.
+gradually between quick bursts. It rises above the crosshair according to the
+estimated firing pattern and stays anchored there when you move the mouse.
+Switch it off when using another weapon. The guide uses an approximate profile
+and does not read the game or move the mouse; see [the profile notes](docs/stinger-profile.md)
+for its limitations. Its behavior with individual games and anti-cheat systems
+has not been verified.
 
 <details>
 <summary>Updating and saved settings</summary>

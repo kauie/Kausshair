@@ -3,7 +3,7 @@ static HBRUSH surface;
 static COLORREF paper,ink;
 
 static void layout(void){
-    const int ids[]={103,104,105,107,108,109,110,111,112,114,137,138,210,211,212,213,214,215,216,218,219};
+    const int ids[]={103,104,105,107,108,109,110,111,112,114,137,210,211,212,213,214,215,216,218};
     for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);i++)
         ShowWindow(GetDlgItem(panel,ids[i]),advanced?SW_SHOW:SW_HIDE);
     SetDlgItemTextW(panel,134,advanced?L"Less options":L"Advanced...");

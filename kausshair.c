@@ -20,7 +20,7 @@ typedef struct {
     int version, shape, size, stroke, gap, opacity, outline, dx, dy, visible, key;
     COLORREF fill, edge;
     WCHAR display[CCHDEVICENAME];
-    int dot,theme,guideKey,guideGain;
+    int dot,theme,guideKey,guideGain; // Retain guideGain for saved-settings compatibility.
 } Settings;
 static const Settings defaults={1,0,21,2,4,100,1,0,0,1,0x0343,RGB(255,255,255),0,L"",0,0,0x0352,100};
 static Settings s;
@@ -135,7 +135,7 @@ static void guideDraw(void){
         markerShown=FALSE;return;
     }
     double x,y,scale=(monitor.bottom-monitor.top)/1080.0;
-    recoil_offset(&recoil,scale,.25*s.guideGain/100.0,&x,&y);
+    recoil_offset(&recoil,scale,&x,&y);
     int cx=monitor.left+(monitor.right-monitor.left)/2+s.dx;
     int cy=monitor.top+(monitor.bottom-monitor.top)/2+s.dy;
     int px=cx+(int)round(x)-5,py=cy+(int)round(y)-5;
@@ -164,12 +164,12 @@ static BOOL guideEnable(BOOL enable){
     return TRUE;
 }
 static void guideInput(const RAWMOUSE *mouse){
-    guideAdvance();
     USHORT flags=mouse->usButtonFlags;
+    if(!(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP)))return;
+    guideAdvance();
     if(flags&RI_MOUSE_LEFT_BUTTON_DOWN)recoil.pressed=1;
-    if(!(mouse->usFlags&MOUSE_MOVE_ABSOLUTE))recoil_move(&recoil,mouse->lLastX,mouse->lLastY);
     if(flags&RI_MOUSE_LEFT_BUTTON_UP)recoil.pressed=0;
-    if(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP))guideDraw();
+    guideDraw();
 }
 static BOOL makeMarker(void){
     const int side=11;
@@ -261,7 +261,6 @@ static void syncUI(void){
     CheckDlgButton(panel,107,s.outline);CheckDlgButton(panel,113,s.visible);
     SendDlgItemMessageW(panel,112,HKM_SETHOTKEY,s.key,0);
     SendDlgItemMessageW(panel,137,HKM_SETHOTKEY,s.guideKey,0);
-    SetDlgItemInt(panel,138,s.guideGain,FALSE);
     CheckDlgButton(panel,136,guideEnabled);
     EnableWindow(GetDlgItem(panel,104),s.shape!=2 && s.shape!=3);
     displays();syncing=FALSE;draw();
@@ -344,10 +343,10 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
             if(!bindKey(hotkey,k)){bindKey(hotkey,*current);syncing=TRUE;SendMessageW((HWND)lp,HKM_SETHOTKEY,*current,0);syncing=FALSE;
                 SetDlgItemTextW(hwnd,121,L"Shortcut in use. Choose another toggle key.");return TRUE;}
             *current=k;
-        }else if(((id>=102 && id<=105)||id==110||id==111||id==138) && (event==EN_CHANGE||event==EN_KILLFOCUS)){
-            int *fields[]={&s.size,&s.stroke,&s.gap,&s.opacity,&s.dx,&s.dy,&s.guideGain};
-            int lo[]={2,1,0,1,-8192,-8192,10},hi[]={128,32,126,100,8192,8192,400};
-            int i=id<=105?id-102:(id==138?6:id-106);
+        }else if(((id>=102 && id<=105)||id==110||id==111) && (event==EN_CHANGE||event==EN_KILLFOCUS)){
+            int *fields[]={&s.size,&s.stroke,&s.gap,&s.opacity,&s.dx,&s.dy};
+            int lo[]={2,1,0,1,-8192,-8192},hi[]={128,32,126,100,8192,8192};
+            int i=id<=105?id-102:id-106;
             WCHAR buf[64],*end;GetDlgItemTextW(hwnd,id,buf,64);long v=wcstol(buf,&end,10);
             if(end==buf || *end || v<lo[i] || v>hi[i]){
                 if(event==EN_KILLFOCUS){syncing=TRUE;SetDlgItemInt(hwnd,id,*fields[i],TRUE);syncing=FALSE;}
