@@ -47,8 +47,8 @@ static void recoil_move(RecoilState *r,long dx,long dy){
 
 static void recoil_offset(const RecoilState *r,double scale,double gain,double *x,double *y){
     double limit=220*scale;
-    *x=fmax(-limit,fmin(limit,-r->mouse_x*gain*scale));
-    *y=fmax(-limit,fmin(limit,(recoil_profile(r->age)-r->mouse_y*gain)*scale));
+    *x=fmax(-limit,fmin(limit,r->mouse_x*gain*scale));
+    *y=fmax(-limit,fmin(limit,(r->mouse_y*gain-recoil_profile(r->age))*scale));
 }
 
 #endif

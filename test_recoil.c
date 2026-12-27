@@ -9,11 +9,11 @@ int main(void){
     r.pressed=1;
     recoil_tick(&r,.6);
     recoil_offset(&r,1,.25,&x,&y);
-    assert(y==120 && x==0);
+    assert(y==-120 && x==0);
     before=y;
     recoil_move(&r,8,40);
     recoil_offset(&r,1,.25,&x,&y);
-    assert(x==-2 && y<before);
+    assert(x==2 && y>before && y<0);
     r.pressed=0;
     recoil_tick(&r,.2);
     assert(r.age>.34 && r.age<.36);

@@ -54,7 +54,8 @@ To share your own design, select **Export crosshair** and send the copied code t
 
 The Stinger guide responds to mouse input anywhere on your desktop while it is
 enabled. Its marker hides when you release the button, and its estimate settles
-gradually between quick bursts. Switch it off when using another weapon. The
+gradually between quick bursts. It rises above the crosshair as recoil builds;
+pulling down moves it back toward the crosshair. Switch it off when using another weapon. The
 guide uses an approximate profile and does not read the game or move the mouse;
 see [the profile notes](docs/stinger-profile.md) for its limitations. Its
 behavior with individual games and anti-cheat systems has not been verified.

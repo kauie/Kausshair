@@ -14,8 +14,10 @@ overlap and firing effects obscure them. The initial curve rises toward about
 starting approximation, not a shot-by-shot reconstruction. Horizontal spread
 varied, so the profile does not predict a horizontal recoil pattern.
 
-Mouse motion moves the guide in the opposite direction, with an adjustable
-scale. Mouse counts are not game aim coordinates: sensitivity, field of view,
+The marker represents estimated deviation from the starting aim. It rises as
+the estimate builds, and pulling the mouse down moves it toward the center.
+Mouse movement uses an adjustable scale. Mouse counts are not game aim
+coordinates: sensitivity, field of view,
 zoom, and display settings can change how the marker relates to the game. The
 overlay does not read the game, see impacts, detect the equipped weapon, or
 know whether a shot fired. It therefore cannot promise accurate compensation,
