@@ -8,6 +8,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffdfb2?labelColor=292240" alt="MIT license"></a>
 </p>
 
+> [!CAUTION]
+> **Use at your own risk.** Kausshair and its spray guide may violate a game's or tournament's rules and could result in account penalties. Compatibility with anti-cheat systems and approval for use in VALORANT have not been verified. Riot lists certain real-time performance-guidance overlays as unapproved in its [VALORANT developer policy](https://developer.riotgames.com/docs/valorant). Check the rules for your game and event; if you are unsure, do not use it.
+
 <p align="center"><img src="docs/stillwater.png" width="800" alt="A white crosshair centered over a moonlit lake between violet mountain ridges"></p>
 
 <p align="center">
@@ -41,6 +44,8 @@ To share your own design, select **Export crosshair** and send the copied code t
 
 ## Controls
 
+The shortcuts below are defaults. You can change them under **Advanced**.
+
 | What you want to do | Where to find it |
 | --- | --- |
 | Reopen settings | Double-click the Kausshair icon in the Windows system tray. |
@@ -48,18 +53,24 @@ To share your own design, select **Export crosshair** and send the copied code t
 | Make the crosshair easier to see | Open **Advanced** to adjust thickness, gap, opacity, and outline color. Check the preview on both backgrounds. |
 | Center it on another monitor | Under **Advanced**, choose a display and set both offsets to `0`. |
 | Change the shortcut | Click **Advanced → Toggle key** and press your preferred key combination. |
-| Use the Stinger guide | Turn on **Stinger guide**, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>. Hold the left mouse button to show the moving marker. |
+| Use a spray guide | Turn on **Spray guide**, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>. Choose a gun from the list and hold the left mouse button to show its moving marker. |
+| Switch guns | Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> for the next gun or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> for the previous gun. The selected name appears briefly. Change these shortcuts under **Advanced → Next gun / Prev gun**. |
+| Use a crouching guide | Hold <kbd>Left Shift</kbd> to switch to the crouching profile. Under **Advanced**, you can change the crouch key and choose **Hold** or **Toggle** to match your settings. |
 | Change the guide shortcut | Under **Advanced**, change **Guide key**. The guide starts off each time you open Kausshair. |
 | Change the settings window theme | Choose **System**, **Light**, or **Dark**. |
 
-The Stinger guide responds to mouse input anywhere on your desktop while it is
-enabled. Its marker hides when you release the button, and its estimate settles
-gradually between quick bursts. It rises above the crosshair according to the
-estimated firing pattern and stays anchored there when you move the mouse.
-Switch it off when using another weapon. The guide uses an approximate profile
-and does not read the game or move the mouse; see [the profile notes](docs/stinger-profile.md)
-for its limitations. Its behavior with individual games and anti-cheat systems
-has not been verified.
+The spray guide includes **Stinger, Ares, Odin, Spectre, Phantom, Vandal, and
+Frenzy**, each with standing and crouching profiles. Ares and Odin profiles are
+based on aiming down sights (ADS); the other five use normal fire. Select the
+gun yourself: Kausshair does not detect the equipped weapon or whether ADS is active.
+
+While enabled, the guide responds to mouse input anywhere on your desktop. The
+marker follows an estimated spray path relative to the screen-center crosshair,
+hides when you release the button, and recovers gradually between bursts. The
+profiles are rough averages from recordings, not live impact tracking. They do
+not guarantee where a shot will land. Kausshair does not read the game, confirm
+that a shot was fired, or move the mouse. See the [weapon profile notes](docs/weapon-profiles.md)
+and [Stinger notes](docs/stinger-profile.md) for measurement details and limitations.
 
 <details>
 <summary>Updating and saved settings</summary>
@@ -80,7 +91,7 @@ build.cmd
 The build creates `build\Kausshair.exe`.
 
 Run `test.cmd` from the same command prompt to check the recoil model, saved
-settings compatibility, crosshair codes, and Windows raw-input registration.
+settings compatibility, crosshair codes, shortcut selection, and Windows raw-input registration.
 
 </details>
 
