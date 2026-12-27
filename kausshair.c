@@ -14,23 +14,29 @@
 #include <stdlib.h>
 #include <dwmapi.h>
 #include <stddef.h>
+#include "recoil.h"
 
 typedef struct {
     int version, shape, size, stroke, gap, opacity, outline, dx, dy, visible, key;
     COLORREF fill, edge;
     WCHAR display[CCHDEVICENAME];
-    int dot,theme;
+    int dot,theme,guideKey,guideGain;
 } Settings;
-static const Settings defaults={1,0,21,2,4,100,1,0,0,1,0x0343,RGB(255,255,255),0,L""};
+static const Settings defaults={1,0,21,2,4,100,1,0,0,1,0x0343,RGB(255,255,255),0,L"",0,0,0x0352,100};
 static Settings s;
 static WCHAR path[MAX_PATH], temp[MAX_PATH];
-static HWND panel, overlay;
+static HWND panel, overlay, marker;
 static RECT monitor;
 static BOOL syncing, saved;
 static UINT taskbar;
 static NOTIFYICONDATAW tray={sizeof(tray)};
 static COLORREF palette[16];
 static HINSTANCE instance;
+static BOOL guideEnabled;
+static BOOL markerShown;
+static int markerX,markerY;
+static RecoilState recoil;
+static ULONGLONG guideTime;
 
 static void save(void){
     HANDLE f=CreateFileW(temp,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
@@ -42,6 +48,17 @@ static void save(void){
         saved=ok && bytes==sizeof(s) && MoveFileExW(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
     }
     SetDlgItemTextW(panel,121,saved?L"":L"Settings could not be saved.");
+}
+static BOOL readSettings(HANDLE f,Settings *result){
+    Settings t=defaults;DWORD n;
+    if(ReadFile(f,&t,sizeof(t),&n,NULL) && (n==sizeof(t) || n==offsetof(Settings,dot) || n==offsetof(Settings,guideKey)) &&
+       t.dot>=0 && t.dot<=1 && t.theme>=0 && t.theme<=2 && t.guideGain>=10 && t.guideGain<=400 && t.version==1 &&
+       t.shape>=0 && t.shape<5 && t.size>=2 && t.size<=128 && t.stroke>=1 && t.stroke<=32 &&
+       t.gap>=0 && t.gap<=126 && t.opacity>=1 && t.opacity<=100 &&
+       t.dx>=-8192 && t.dx<=8192 && t.dy>=-8192 && t.dy<=8192 && !t.display[CCHDEVICENAME-1]){
+        *result=t;return TRUE;
+    }
+    return FALSE;
 }
 static void load(void){
     s=defaults;
@@ -60,11 +77,7 @@ static void load(void){
         }
     }
     if(f==INVALID_HANDLE_VALUE)return;
-    Settings t=defaults; DWORD n;
-    if(ReadFile(f,&t,sizeof(t),&n,NULL) && (n==sizeof(t) || n==offsetof(Settings,dot)) && t.dot>=0 && t.dot<=1 && t.theme>=0 && t.theme<=2 && t.version==1 &&
-       t.shape>=0 && t.shape<5 && t.size>=2 && t.size<=128 && t.stroke>=1 && t.stroke<=32 &&
-       t.gap>=0 && t.gap<=126 && t.opacity>=1 && t.opacity<=100 &&
-       t.dx>=-8192 && t.dx<=8192 && t.dy>=-8192 && t.dy<=8192 && !t.display[CCHDEVICENAME-1])s=t;
+    readSettings(f,&s);
     CloseHandle(f);
 }
 static BOOL CALLBACK addMonitor(HMONITOR m,HDC dc,LPRECT rect,LPARAM data){
@@ -105,9 +118,83 @@ static double distanceToInk(const Settings *v,double x,double y){
     if(v->dot && v->shape!=3)d=fmin(d,hypot(x,y)-fmin(v->size,v->stroke)*.5);
     return d;
 }
+static void guideReset(void){
+    recoil_reset(&recoil);
+    if(marker && markerShown)ShowWindow(marker,SW_HIDE);
+    markerShown=FALSE;
+}
+static void guideAdvance(void){
+    ULONGLONG now=GetTickCount64();
+    if(guideTime)recoil_tick(&recoil,(now-guideTime)/1000.0);
+    guideTime=now;
+}
+static void guideDraw(void){
+    if(!marker)return;
+    if(!guideEnabled || !recoil.pressed || !s.visible){
+        if(markerShown)ShowWindow(marker,SW_HIDE);
+        markerShown=FALSE;return;
+    }
+    double x,y,scale=(monitor.bottom-monitor.top)/1080.0;
+    recoil_offset(&recoil,scale,.25*s.guideGain/100.0,&x,&y);
+    int cx=monitor.left+(monitor.right-monitor.left)/2+s.dx;
+    int cy=monitor.top+(monitor.bottom-monitor.top)/2+s.dy;
+    int px=cx+(int)round(x)-5,py=cy+(int)round(y)-5;
+    if(!markerShown || px!=markerX || py!=markerY){
+        SetWindowPos(marker,HWND_TOPMOST,px,py,0,0,SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+        markerX=px;markerY=py;markerShown=TRUE;
+    }
+}
+static BOOL guideEnable(BOOL enable){
+    RAWINPUTDEVICE device={0x01,0x02,enable?(RIDEV_INPUTSINK|RIDEV_DEVNOTIFY):RIDEV_REMOVE,enable?panel:NULL};
+    if(enable && !RegisterRawInputDevices(&device,1,sizeof(device))){
+        SetDlgItemTextW(panel,121,L"Could not enable mouse input.");
+        CheckDlgButton(panel,136,FALSE);return FALSE;
+    }
+    if(!enable)RegisterRawInputDevices(&device,1,sizeof(device));
+    guideEnabled=enable;
+    guideReset();guideTime=GetTickCount64();
+    if(enable && !SetTimer(panel,2,16,NULL)){
+        RAWINPUTDEVICE remove={0x01,0x02,RIDEV_REMOVE,NULL};
+        RegisterRawInputDevices(&remove,1,sizeof(remove));
+        guideEnabled=FALSE;CheckDlgButton(panel,136,FALSE);
+        SetDlgItemTextW(panel,121,L"Could not start the Stinger guide.");return FALSE;
+    }
+    if(!enable)KillTimer(panel,2);
+    CheckDlgButton(panel,136,enable);
+    return TRUE;
+}
+static void guideInput(const RAWMOUSE *mouse){
+    guideAdvance();
+    USHORT flags=mouse->usButtonFlags;
+    if(flags&RI_MOUSE_LEFT_BUTTON_DOWN)recoil.pressed=1;
+    if(!(mouse->usFlags&MOUSE_MOVE_ABSOLUTE))recoil_move(&recoil,mouse->lLastX,mouse->lLastY);
+    if(flags&RI_MOUSE_LEFT_BUTTON_UP)recoil.pressed=0;
+    if(flags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_LEFT_BUTTON_UP))guideDraw();
+}
+static BOOL makeMarker(void){
+    const int side=11;
+    DWORD pixels[121];
+    for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+        double d=hypot(x-5,y-5);
+        pixels[y*side+x]=d<=2?0xffffc1ed:(d<=4?0xff151019:0);
+    }
+    BITMAPINFO bi={0};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth=side;bi.bmiHeader.biHeight=-side;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;
+    HDC dc=CreateCompatibleDC(NULL);void *bits=NULL;BOOL made=FALSE;
+    if(!dc)return FALSE;
+    HBITMAP bm=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,NULL,0);
+    if(bm){
+        memcpy(bits,pixels,sizeof(pixels));HGDIOBJ old=SelectObject(dc,bm);
+        POINT pos={0,0},origin={0};SIZE size={side,side};
+        BLENDFUNCTION blend={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+        made=UpdateLayeredWindow(marker,NULL,&pos,&size,dc,&origin,0,&blend,ULW_ALPHA);
+        SelectObject(dc,old);DeleteObject(bm);
+    }
+    DeleteDC(dc);return made;
+}
 static void draw(void){
     InvalidateRect(GetDlgItem(panel,120),NULL,FALSE);
-    if(!s.visible){ShowWindow(overlay,SW_HIDE);return;}
+    if(!s.visible){ShowWindow(overlay,SW_HIDE);guideReset();return;}
     int w=s.size+6,h=w;
     // Match the bitmap parity to each display axis for exact geometric centering.
     w+=(w^(monitor.right-monitor.left))&1;
@@ -136,10 +223,11 @@ static void draw(void){
         SetWindowPos(overlay,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
     }
     DeleteDC(dc);
+    guideDraw();
 }
-static BOOL bindKey(int key){
+static BOOL bindKey(int id,int key){
     UINT flags=HIBYTE(key);
-    return !LOBYTE(key) || RegisterHotKey(panel,1,MOD_NOREPEAT|((flags&HOTKEYF_ALT)?MOD_ALT:0)|
+    return !LOBYTE(key) || RegisterHotKey(panel,id,MOD_NOREPEAT|((flags&HOTKEYF_ALT)?MOD_ALT:0)|
         ((flags&HOTKEYF_CONTROL)?MOD_CONTROL:0)|((flags&HOTKEYF_SHIFT)?MOD_SHIFT:0),LOBYTE(key));
 }
 static void preview(DRAWITEMSTRUCT *di,const Settings *v){
@@ -172,6 +260,9 @@ static void syncUI(void){
     SetDlgItemInt(panel,110,s.dx,TRUE);SetDlgItemInt(panel,111,s.dy,TRUE);
     CheckDlgButton(panel,107,s.outline);CheckDlgButton(panel,113,s.visible);
     SendDlgItemMessageW(panel,112,HKM_SETHOTKEY,s.key,0);
+    SendDlgItemMessageW(panel,137,HKM_SETHOTKEY,s.guideKey,0);
+    SetDlgItemInt(panel,138,s.guideGain,FALSE);
+    CheckDlgButton(panel,136,guideEnabled);
     EnableWindow(GetDlgItem(panel,104),s.shape!=2 && s.shape!=3);
     displays();syncing=FALSE;draw();
 }
@@ -188,20 +279,32 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
         SendMessageW(hwnd,WM_SETICON,ICON_BIG,(LPARAM)tray.hIcon);
         SendMessageW(hwnd,WM_SETICON,ICON_SMALL,(LPARAM)tray.hIcon);
         wcscpy(tray.szTip,L"Kausshair");Shell_NotifyIconW(NIM_ADD,&tray);
-        syncUI();if(!bindKey(s.key))SetDlgItemTextW(hwnd,121,L"Shortcut in use. Choose another toggle key.");
+        syncUI();
+        if(!bindKey(1,s.key))SetDlgItemTextW(hwnd,121,L"Crosshair shortcut in use. Choose another key.");
+        if(!bindKey(2,s.guideKey))SetDlgItemTextW(hwnd,121,L"Guide shortcut in use. Choose another key.");
         return TRUE;
     }
     if(msg==taskbar){Shell_NotifyIconW(NIM_ADD,&tray);return TRUE;}
-    if(msg==WM_DISPLAYCHANGE){displays();draw();return TRUE;}
-    if(msg==WM_HOTKEY){toggle();return TRUE;}
+    if(msg==WM_DISPLAYCHANGE){guideReset();displays();draw();return TRUE;}
+    if(msg==WM_HOTKEY){if(wp==1)toggle();else if(wp==2)guideEnable(!guideEnabled);return TRUE;}
+    if(msg==WM_TIMER && wp==2 && guideEnabled){guideAdvance();guideDraw();return TRUE;}
+    if(msg==WM_INPUT && guideEnabled){
+        RAWINPUT raw;UINT size=sizeof(raw);
+        if(GetRawInputData((HRAWINPUT)lp,RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER))!=(UINT)-1 && raw.header.dwType==RIM_TYPEMOUSE){
+            guideInput(&raw.data.mouse);
+        }else guideReset();
+        return FALSE;
+    }
+    if(msg==WM_INPUT_DEVICE_CHANGE && wp==GIDC_REMOVAL){guideReset();return TRUE;}
     if(msg==WM_APP+1){
         if(lp==WM_LBUTTONDBLCLK)showPanel();
         if(lp==WM_RBUTTONUP){
             POINT p;GetCursorPos(&p);HMENU menu=CreatePopupMenu();
             AppendMenuW(menu,0,1,L"Settings");AppendMenuW(menu,0,2,s.visible?L"Hide crosshair":L"Show crosshair");
+            AppendMenuW(menu,0,4,guideEnabled?L"Disable Stinger guide":L"Enable Stinger guide");
             AppendMenuW(menu,0,3,L"Quit");SetForegroundWindow(hwnd);
             int item=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,hwnd,NULL);
-            DestroyMenu(menu);if(item==1)showPanel();if(item==2)toggle();if(item==3)DestroyWindow(hwnd);
+            DestroyMenu(menu);if(item==1)showPanel();if(item==2)toggle();if(item==4)guideEnable(!guideEnabled);if(item==3)DestroyWindow(hwnd);
         }
         return TRUE;
     }
@@ -215,8 +318,9 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
         int id=LOWORD(wp),event=HIWORD(wp);
         if(id==116 || id==IDCANCEL){DestroyWindow(hwnd);return TRUE;}
         if(id==115){ShowWindow(hwnd,SW_HIDE);return TRUE;}
-        if(id==114){UnregisterHotKey(hwnd,1);s=defaults;syncUI();save();
-            if(!bindKey(s.key))SetDlgItemTextW(hwnd,121,L"Shortcut in use. Choose another toggle key.");return TRUE;}
+        if(id==114){guideEnable(FALSE);UnregisterHotKey(hwnd,1);UnregisterHotKey(hwnd,2);s=defaults;syncUI();save();
+            if(!bindKey(1,s.key))SetDlgItemTextW(hwnd,121,L"Crosshair shortcut in use. Choose another key.");
+            if(!bindKey(2,s.guideKey))SetDlgItemTextW(hwnd,121,L"Guide shortcut in use. Choose another key.");return TRUE;}
         if(id>=140 && id<=144){s.shape=id-140;syncUI();}
         else if(id==131)s.dot=IsDlgButtonChecked(hwnd,id);
         else if(id==130 && event==CBN_SELCHANGE){s.theme=(int)SendMessageW((HWND)lp,CB_GETCURSEL,0,0);applyTheme();}
@@ -224,6 +328,7 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
         else if(id==133){if(DialogBoxParamW(instance,MAKEINTRESOURCEW(2),hwnd,importDialog,0)!=IDOK)return TRUE;syncUI();}
         else if(id==134){advanced=!advanced;layout();return TRUE;}
         else if(id==135){ShellExecuteW(hwnd,L"open",L"https://github.com/kauie",NULL,NULL,SW_SHOWNORMAL);return TRUE;}
+        else if(id==136){guideEnable(IsDlgButtonChecked(hwnd,id));return TRUE;}
         else if(id==109 && event==CBN_SELCHANGE){
             GetWindowTextW((HWND)lp,s.display,CCHDEVICENAME);displays();
         }else if(id==107 || id==113){
@@ -232,16 +337,17 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
             COLORREF *color=id==106?&s.fill:&s.edge;
             CHOOSECOLORW c={sizeof(c)};c.hwndOwner=hwnd;c.rgbResult=*color;c.lpCustColors=palette;c.Flags=CC_RGBINIT|CC_FULLOPEN;
             if(!ChooseColorW(&c))return TRUE;*color=c.rgbResult;
-        }else if(id==112 && event==EN_CHANGE){
+        }else if((id==112 || id==137) && event==EN_CHANGE){
             int k=(int)SendMessageW((HWND)lp,HKM_GETHOTKEY,0,0);
-            UnregisterHotKey(hwnd,1);
-            if(!bindKey(k)){bindKey(s.key);syncing=TRUE;SendMessageW((HWND)lp,HKM_SETHOTKEY,s.key,0);syncing=FALSE;
+            int hotkey=id==112?1:2,*current=id==112?&s.key:&s.guideKey;
+            UnregisterHotKey(hwnd,hotkey);
+            if(!bindKey(hotkey,k)){bindKey(hotkey,*current);syncing=TRUE;SendMessageW((HWND)lp,HKM_SETHOTKEY,*current,0);syncing=FALSE;
                 SetDlgItemTextW(hwnd,121,L"Shortcut in use. Choose another toggle key.");return TRUE;}
-            s.key=k;
-        }else if(((id>=102 && id<=105)||id==110||id==111) && (event==EN_CHANGE||event==EN_KILLFOCUS)){
-            int *fields[]={&s.size,&s.stroke,&s.gap,&s.opacity,&s.dx,&s.dy};
-            int lo[]={2,1,0,1,-8192,-8192},hi[]={128,32,126,100,8192,8192};
-            int i=id<=105?id-102:id-106;
+            *current=k;
+        }else if(((id>=102 && id<=105)||id==110||id==111||id==138) && (event==EN_CHANGE||event==EN_KILLFOCUS)){
+            int *fields[]={&s.size,&s.stroke,&s.gap,&s.opacity,&s.dx,&s.dy,&s.guideGain};
+            int lo[]={2,1,0,1,-8192,-8192,10},hi[]={128,32,126,100,8192,8192,400};
+            int i=id<=105?id-102:(id==138?6:id-106);
             WCHAR buf[64],*end;GetDlgItemTextW(hwnd,id,buf,64);long v=wcstol(buf,&end,10);
             if(end==buf || *end || v<lo[i] || v>hi[i]){
                 if(event==EN_KILLFOCUS){syncing=TRUE;SetDlgItemInt(hwnd,id,*fields[i],TRUE);syncing=FALSE;}
@@ -252,7 +358,8 @@ static INT_PTR CALLBACK dialog(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
         draw();save();return TRUE;
     }
     if(msg==WM_CLOSE){DestroyWindow(hwnd);return TRUE;}
-    if(msg==WM_DESTROY){UnregisterHotKey(hwnd,1);Shell_NotifyIconW(NIM_DELETE,&tray);PostQuitMessage(0);return TRUE;}
+    if(msg==WM_DESTROY){guideEnable(FALSE);UnregisterHotKey(hwnd,1);UnregisterHotKey(hwnd,2);
+        if(marker)DestroyWindow(marker);Shell_NotifyIconW(NIM_DELETE,&tray);PostQuitMessage(0);return TRUE;}
     return FALSE;
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR cmd,int show){
@@ -267,7 +374,11 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR cmd,int show){
     RegisterClassW(&wc);
     overlay=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,
         wc.lpszClassName,L"",WS_POPUP,0,0,1,1,NULL,NULL,inst,NULL);
-    if(!overlay || !CreateDialogParamW(inst,MAKEINTRESOURCEW(1),NULL,dialog,0))return 1;
+    marker=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,
+        wc.lpszClassName,L"",WS_POPUP,0,0,1,1,NULL,NULL,inst,NULL);
+    if(!overlay || !marker)return 1;
+    if(!makeMarker())return 1;
+    if(!CreateDialogParamW(inst,MAKEINTRESOURCEW(1),NULL,dialog,0))return 1;
     ShowWindow(panel,SW_SHOW);
     MSG m;while(GetMessageW(&m,NULL,0,0)>0){if(!IsDialogMessageW(panel,&m)){TranslateMessage(&m);DispatchMessageW(&m);}}
     CloseHandle(lock);return 0;
