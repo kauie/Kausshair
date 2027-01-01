@@ -2,6 +2,8 @@
 
 A crosshair overlay for Windows. Pick a shape, color and size, or import a crosshair code.
 
+**[Download for Windows (64-bit)](https://github.com/kauie/Kausshair/releases/latest/download/Kausshair.exe)**
+
 ![Kausshair crosshair settings](docs/rust-crosshair.png)
 
 - **Universal:** crosshair tools for any game.
@@ -9,17 +11,9 @@ A crosshair overlay for Windows. Pick a shape, color and size, or import a cross
 
 ## Get started
 
-The Rust version is a preview. The [v1.1.0 download](https://github.com/kauie/Kausshair/releases/tag/v1.1.0) is the older C app.
+Download the EXE, close any older copy, and open **Kausshair.exe**. Choose a mode and use borderless or windowed fullscreen.
 
-To build the Rust app, install Rust and the [Windows build tools](docs/usage.md#build-and-check), then run in PowerShell:
-
-```powershell
-git clone https://github.com/kauie/Kausshair.git
-cd Kausshair
-.\build.ps1 -Test
-```
-
-Close any older copy, open **build\Kausshair.exe**, and choose a mode. Use borderless or windowed fullscreen.
+Requires 64-bit Windows 10 (version 2004 or later) or Windows 11. No build tools are needed to run it. [Build from source](docs/usage.md#build-and-check).
 
 ## Shortcuts
 

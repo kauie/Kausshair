@@ -2,7 +2,7 @@
 
 A native Rust crosshair app for Windows, with optional VALORANT spray guides and static color grading. Made by [@kauie](https://github.com/kauie).
 
-**Rust preview 0.6.1.** Build from source for the current interface and mode selector. The existing [v1.1.0 release](https://github.com/kauie/Kausshair/releases/tag/v1.1.0) contains the earlier C app.
+**Rust 0.6.1.** [Download the latest EXE](https://github.com/kauie/Kausshair/releases/latest/download/Kausshair.exe) and run it directly. The [v1.1.0 release](https://github.com/kauie/Kausshair/releases/tag/v1.1.0) contains the earlier C app.
 
 ![Kausshair crosshair settings with an actual-size preview and sidebar controls](rust-crosshair.png)
 
@@ -11,16 +11,8 @@ A native Rust crosshair app for Windows, with optional VALORANT spray guides and
 
 ## Open the app
 
-Install Rust stable and the Windows build tools described under [Build and check](#build-and-check), then run in PowerShell:
-
-```powershell
-git clone https://github.com/kauie/Kausshair.git
-cd Kausshair
-.\build.ps1 -Test
-```
-
 1. Close older Kausshair and Outline Lab apps so their shortcuts are available.
-2. After building, open **build\Kausshair.exe**. In a local Rust test package, open **Kausshair.exe** from its extracted folder.
+2. Download and open **Kausshair.exe**. If you chose the ZIP, extract it first. No installation or build tools are needed to run it.
 3. Choose **Universal** or **VALORANT**. This selector appears on each fresh launch.
 
 | Mode | Controls |
@@ -97,6 +89,16 @@ Numeric performance reports save beside the Rust settings as `performance-stream
 The app targets 64-bit Windows 10 version 2004 or later and Windows 11, with a Direct3D 11 GPU. The unrestricted capture interface is optional; older Windows versions can retain their system capture cadence. Color grading currently supports SDR.
 
 Install Rust and its Windows build tools. For `x86_64-pc-windows-msvc`, use the Visual Studio C++ build tools and Windows SDK. For `x86_64-pc-windows-gnu`, put MinGW binutils, including `as`, `dlltool` and `windres`, on PATH.
+
+From PowerShell:
+
+```powershell
+git clone https://github.com/kauie/Kausshair.git
+cd Kausshair
+.\build.ps1 -Test
+```
+
+Or run the checks and build separately:
 
 ```powershell
 cargo test --locked
