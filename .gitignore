@@ -1,1 +1,5 @@
+/target/
 /build/
+*.tmp
+verification.txt
+kausshair-*.bmp
